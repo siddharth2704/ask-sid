@@ -10,13 +10,15 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --no-install-project
 
 FROM python:3.12-slim
+ARG GIT_SHA=dev
 RUN useradd --system --uid 10001 app
 WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
 COPY app ./app
-ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
+# Render injects PORT; default to 8000 for local runs.
+ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PORT=8000 GIT_SHA=$GIT_SHA
 USER app
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
-    CMD python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=2)"
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    CMD python -c "import os,urllib.request as u; u.urlopen(f'http://127.0.0.1:{os.environ[\"PORT\"]}/health', timeout=2)"
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port $PORT"]

@@ -1,3 +1,4 @@
+import os
 from collections.abc import Iterator
 
 from fastapi import APIRouter
@@ -13,7 +14,7 @@ class ChatRequest(BaseModel):
 
 @router.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok"}
+    return {"status": "ok", "version": os.environ.get("GIT_SHA", "dev")}
 
 
 def _echo_events(message: str) -> Iterator[str]:

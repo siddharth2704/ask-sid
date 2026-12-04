@@ -7,6 +7,8 @@ permissions:
   contents: read
   packages: write
 
+concurrency: deploy
+
 env:
   IMAGE: ghcr.io/siddharth2704/ask-sid
 
@@ -28,7 +30,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -38,8 +39,8 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: .
-          platforms: linux/amd64,linux/arm64
           push: true
+          build-args: GIT_SHA=${{ github.sha }}
           tags: |
             ${{ env.IMAGE }}:${{ github.sha }}
             ${{ env.IMAGE }}:latest
@@ -49,46 +50,30 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    env:
+      HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+      URL: ${{ vars.RENDER_URL }}
+      NEW: ${{ github.sha }}
+      PREV: ${{ github.event.before }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Copy compose files
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.VM_HOST }}
-          username: ${{ secrets.VM_USER }}
-          key: ${{ secrets.VM_SSH_KEY }}
-          source: deploy/docker-compose.yml,deploy/Caddyfile
-          target: ~/ask-sid
-          strip_components: 1
-      - name: Deploy and smoke test (rolls back on failure)
-        uses: appleboy/ssh-action@v1.2.0
-        env:
-          NEW_TAG: ${{ github.sha }}
-          GHCR_USER: ${{ github.actor }}
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          host: ${{ secrets.VM_HOST }}
-          username: ${{ secrets.VM_USER }}
-          key: ${{ secrets.VM_SSH_KEY }}
-          envs: NEW_TAG,GHCR_USER,GHCR_TOKEN
-          script_stop: true
-          script: |
-            cd ~/ask-sid
-            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
-            PREV=$(cat .current_tag 2>/dev/null || echo latest)
-            deploy() { IMAGE_TAG="$1" docker compose pull app && IMAGE_TAG="$1" docker compose up -d; }
-            healthy() {
-              for i in $(seq 1 20); do
-                curl -fsS http://localhost/health -H "Host: $(grep ^DOMAIN= .env | cut -d= -f2)" >/dev/null 2>&1 && return 0
-                sleep 3
-              done
-              return 1
-            }
-            deploy "$NEW_TAG"
-            if healthy; then
-              echo "$NEW_TAG" > .current_tag
-            else
-              echo "Smoke test failed; rolling back to $PREV"
-              deploy "$PREV"
-              exit 1
+      - name: Deploy new image to Render
+        run: curl -fsS -X POST "$HOOK&imgURL=${{ env.IMAGE }}:$NEW"
+      - name: Smoke test (live service must report the new SHA)
+        id: smoke
+        run: |
+          # Free tier can cold-start, so allow up to ~6 minutes.
+          for i in $(seq 1 36); do
+            if curl -fsS --max-time 30 "$URL/health" | grep -q "\"version\":\"$NEW\""; then
+              curl -fsS --max-time 30 -X POST "$URL/chat" \
+                -H 'content-type: application/json' -d '{"message":"ping"}' | grep -q 'data: ping'
+              exit 0
             fi
+            sleep 10
+          done
+          exit 1
+      - name: Roll back to previous image
+        if: failure() && steps.smoke.outcome == 'failure'
+        run: |
+          echo "Smoke test failed; redeploying $PREV"
+          curl -fsS -X POST "$HOOK&imgURL=${{ env.IMAGE }}:$PREV"
+          exit 1

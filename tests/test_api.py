@@ -8,7 +8,8 @@ client = TestClient(app)
 def test_health() -> None:
     r = client.get("/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok"}
+    assert r.json()["status"] == "ok"
+    assert "version" in r.json()
 
 
 def test_chat_echoes_as_sse() -> None:
