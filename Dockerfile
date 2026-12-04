@@ -9,14 +9,20 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     uv sync --frozen --no-dev --no-install-project
 
+# Bake the embedding models into the image: Render disk is ephemeral, so otherwise every
+# deploy and wake-up would re-download ~130 MB.
+ENV FASTEMBED_CACHE_PATH=/models
+RUN /app/.venv/bin/python -c "from fastembed import SparseTextEmbedding, TextEmbedding; TextEmbedding('BAAI/bge-small-en-v1.5'); SparseTextEmbedding('Qdrant/bm25')"
+
 FROM python:3.12-slim
 ARG GIT_SHA=dev
 RUN useradd --system --uid 10001 app
 WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
+COPY --from=builder /models /models
 COPY app ./app
 # Render injects PORT; default to 8000 for local runs.
-ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PORT=8000 GIT_SHA=$GIT_SHA
+ENV FASTEMBED_CACHE_PATH=/models PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PORT=8000 GIT_SHA=$GIT_SHA
 USER app
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \

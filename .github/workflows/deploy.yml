@@ -64,8 +64,12 @@ jobs:
           # Free tier can cold-start, so allow up to ~6 minutes.
           for i in $(seq 1 36); do
             if curl -fsS --max-time 30 "$URL/health" | grep -q "\"version\":\"$NEW\""; then
-              curl -fsS --max-time 30 -X POST "$URL/chat" \
-                -H 'content-type: application/json' -d '{"message":"ping"}' | grep -q 'data: ping'
+              # Real question: exercises Qdrant retrieval and the Groq call end to end.
+              out=$(curl -fsS --max-time 60 -X POST "$URL/chat" \
+                -H 'content-type: application/json' -d '{"message":"What projects has Alex built?"}')
+              echo "$out" | grep -q 'event: done'
+              # (A bare `! cmd` would not trip bash -e, so test explicitly.)
+              if echo "$out" | grep -q 'event: error'; then exit 1; fi
               exit 0
             fi
             sleep 10

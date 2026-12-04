@@ -14,6 +14,7 @@ class Settings:
     llm_base_url: str = os.environ.get("LLM_BASE_URL", "https://api.groq.com/openai/v1")
     llm_api_key: str = os.environ.get("LLM_API_KEY", "")
     llm_model: str = os.environ.get("LLM_MODEL", "llama-3.3-70b-versatile")
+    contact_email: str = os.environ.get("CONTACT_EMAIL", "the owner via their GitHub profile")
 
 
 def get_settings() -> Settings:

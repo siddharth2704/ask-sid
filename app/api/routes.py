@@ -1,3 +1,5 @@
+import json
+import logging
 import os
 from collections.abc import Iterator
 
@@ -5,7 +7,10 @@ from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from app.rag import service
+
 router = APIRouter()
+log = logging.getLogger("ask_sid")
 
 
 class ChatRequest(BaseModel):
@@ -17,13 +22,26 @@ def health() -> dict[str, str]:
     return {"status": "ok", "version": os.environ.get("GIT_SHA", "dev")}
 
 
-def _echo_events(message: str) -> Iterator[str]:
-    # Phase 0 placeholder: echo the message back as SSE events, word by word.
-    for word in message.split():
-        yield f"data: {word}\n\n"
-    yield "event: done\ndata: [DONE]\n\n"
+def _sse(data: object, event: str | None = None) -> str:
+    # JSON-encode the payload: a raw token may contain newlines, which would break SSE framing.
+    head = f"event: {event}\n" if event else ""
+    return f"{head}data: {json.dumps(data)}\n\n"
+
+
+def _events(question: str) -> Iterator[str]:
+    try:
+        hits = service.find_context(question)
+        for token in service.generate(question, hits):
+            yield _sse(token)
+        sources = [{"source": h.source, "section": h.heading} for h in hits]
+        yield _sse(sources, event="sources")
+        yield _sse("[DONE]", event="done")
+    except Exception:
+        # Never leak internals to the client; details go to the server log.
+        log.exception("chat failed")
+        yield _sse("Sorry, something went wrong. Please try again.", event="error")
 
 
 @router.post("/chat")
 def chat(req: ChatRequest) -> StreamingResponse:
-    return StreamingResponse(_echo_events(req.message), media_type="text/event-stream")
+    return StreamingResponse(_events(req.message), media_type="text/event-stream")
