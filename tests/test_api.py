@@ -72,3 +72,18 @@ def test_error_event_names_stage_and_exception_type_only(monkeypatch: pytest.Mon
     assert isinstance(data, dict)
     assert (data["stage"], data["type"]) == ("generate", "KeyError")
     assert "sk-secret-value" not in r.text
+
+
+def test_error_event_includes_http_status_when_available(monkeypatch: pytest.MonkeyPatch) -> None:
+    class HttpError(Exception):
+        status_code = 403
+
+    def boom(q: str) -> list[Hit]:
+        raise HttpError("forbidden: key=abc123")
+
+    monkeypatch.setattr(service, "find_context", boom)
+    r = client.post("/chat", json={"message": "hi"})
+    data = _events(r.text)[0][1]
+    assert isinstance(data, dict)
+    assert data["status"] == 403
+    assert "abc123" not in r.text

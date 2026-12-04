@@ -47,6 +47,8 @@ def _events(question: str) -> Iterator[str]:
                 "message": "Sorry, something went wrong. Please try again.",
                 "stage": stage,
                 "type": type(exc).__name__,
+                # HTTP status from Qdrant/OpenAI-style errors (a number, never a secret).
+                "status": getattr(exc, "status_code", None),
             },
             event="error",
         )
