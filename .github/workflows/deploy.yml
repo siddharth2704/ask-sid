@@ -48,13 +48,16 @@ jobs:
           cache-to: type=gha,mode=max
 
   deploy:
+    permissions:
+      contents: write  # moves the last-good tag
     needs: build
     runs-on: ubuntu-latest
     env:
       HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
       URL: ${{ vars.RENDER_URL }}
       NEW: ${{ github.sha }}
-      PREV: ${{ github.event.before }}
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
     steps:
       - name: Deploy new image to Render
         run: curl -fsS -X POST "$HOOK&imgURL=${{ env.IMAGE }}:$NEW"
@@ -77,9 +80,15 @@ jobs:
           done
           echo "service never reported version $NEW"
           exit 1
-      - name: Roll back to previous image
+      - name: Mark this commit as last-good
+        run: |
+          gh api -X PATCH "repos/$REPO/git/refs/tags/last-good" -f sha="$NEW" -F force=true
+      - name: Roll back to the last good image
         if: failure() && steps.smoke.outcome == 'failure'
         run: |
-          echo "Smoke test failed; redeploying $PREV"
-          curl -fsS -X POST "$HOOK&imgURL=${{ env.IMAGE }}:$PREV"
+          # Roll back to the last commit that PASSED its smoke test, not merely the previous
+          # commit (which may itself have been a failed deploy).
+          GOOD=$(gh api "repos/$REPO/git/ref/tags/last-good" --jq .object.sha)
+          echo "Smoke test failed; redeploying last-good $GOOD"
+          curl -fsS -X POST "$HOOK&imgURL=${{ env.IMAGE }}:$GOOD"
           exit 1
