@@ -1,0 +1,94 @@
+name: Deploy
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/siddharth2704/ask-sid
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run mypy
+      - run: uv run pytest -q
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy compose files
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ${{ secrets.VM_USER }}
+          key: ${{ secrets.VM_SSH_KEY }}
+          source: deploy/docker-compose.yml,deploy/Caddyfile
+          target: ~/ask-sid
+          strip_components: 1
+      - name: Deploy and smoke test (rolls back on failure)
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          NEW_TAG: ${{ github.sha }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ${{ secrets.VM_USER }}
+          key: ${{ secrets.VM_SSH_KEY }}
+          envs: NEW_TAG,GHCR_USER,GHCR_TOKEN
+          script_stop: true
+          script: |
+            cd ~/ask-sid
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+            PREV=$(cat .current_tag 2>/dev/null || echo latest)
+            deploy() { IMAGE_TAG="$1" docker compose pull app && IMAGE_TAG="$1" docker compose up -d; }
+            healthy() {
+              for i in $(seq 1 20); do
+                curl -fsS http://localhost/health -H "Host: $(grep ^DOMAIN= .env | cut -d= -f2)" >/dev/null 2>&1 && return 0
+                sleep 3
+              done
+              return 1
+            }
+            deploy "$NEW_TAG"
+            if healthy; then
+              echo "$NEW_TAG" > .current_tag
+            else
+              echo "Smoke test failed; rolling back to $PREV"
+              deploy "$PREV"
+              exit 1
+            fi

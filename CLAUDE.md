@@ -4,7 +4,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-This directory is not a git repo and contains no code yet — only `Personal Ask Sid Chatbot Project Plan.docx` (dated Dec 4, 2026). The sections below summarize that plan. There are no build, lint or test commands yet; once the Phase 0 skeleton exists, add them here (the plan specifies Ruff + mypy for lint/types, pytest for tests, Docker Compose for running).
+Phase 0 skeleton exists: FastAPI `/health` and `/chat` (SSE echo placeholder), multi-stage Dockerfile, `deploy/` compose + Caddyfile, CI/deploy workflows. The sections below summarize the full plan (`Personal Ask Sid Chatbot Project Plan.docx`, gitignored, local only). Python is managed with `uv` (the Windows `python` is only the Store stub); Docker is not installed locally, so image builds are verified in CI.
+
+## Commands
+
+```
+uv sync                                  # install deps (incl. dev group)
+uv run uvicorn app.main:app --reload     # run locally on :8000
+uv run ruff check . && uv run ruff format --check .
+uv run mypy                              # strict, covers app/ and tests/
+uv run pytest -q                         # all tests
+uv run pytest tests/test_api.py::test_health   # single test
+```
+
+Deploy needs GitHub secrets `VM_HOST`, `VM_USER`, `VM_SSH_KEY`; the VM holds `~/ask-sid/.env` (see `.env.example`). Deploy records the live tag in `~/ask-sid/.current_tag` for rollback.
 
 ## Project
 
