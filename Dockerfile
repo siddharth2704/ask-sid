@@ -20,7 +20,7 @@ ARG GIT_SHA=dev
 RUN useradd --system --uid 10001 app
 WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
-COPY --from=builder /models /models
+COPY --from=builder --chown=app /models /models
 COPY app ./app
 # Render injects PORT; default to 8000 for local runs.
 ENV FASTEMBED_CACHE_PATH=/models PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PORT=8000 GIT_SHA=$GIT_SHA

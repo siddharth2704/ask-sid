@@ -50,8 +50,25 @@ def test_chat_hides_internal_errors(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(service, "find_context", boom)
     r = client.post("/chat", json={"message": "hi"})
     assert "leaked" not in r.text
-    assert _events(r.text)[0][0] == "error"
+    event, data = _events(r.text)[0]
+    assert event == "error"
+    assert isinstance(data, dict) and data["stage"] == "retrieve"
 
 
 def test_chat_rejects_empty_message() -> None:
     assert client.post("/chat", json={"message": ""}).status_code == 422
+
+
+def test_error_event_names_stage_and_exception_type_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(service, "find_context", lambda q: [HIT])
+
+    def boom(q: str, h: list[Hit]) -> list[str]:
+        raise KeyError("sk-secret-value")
+
+    monkeypatch.setattr(service, "generate", boom)
+    r = client.post("/chat", json={"message": "hi"})
+    event, data = _events(r.text)[0]
+    assert event == "error"
+    assert isinstance(data, dict)
+    assert (data["stage"], data["type"]) == ("generate", "KeyError")
+    assert "sk-secret-value" not in r.text

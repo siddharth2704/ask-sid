@@ -29,17 +29,27 @@ def _sse(data: object, event: str | None = None) -> str:
 
 
 def _events(question: str) -> Iterator[str]:
+    stage = "retrieve"
     try:
         hits = service.find_context(question)
+        stage = "generate"
         for token in service.generate(question, hits):
             yield _sse(token)
         sources = [{"source": h.source, "section": h.heading} for h in hits]
         yield _sse(sources, event="sources")
         yield _sse("[DONE]", event="done")
-    except Exception:
-        # Never leak internals to the client; details go to the server log.
-        log.exception("chat failed")
-        yield _sse("Sorry, something went wrong. Please try again.", event="error")
+    except Exception as exc:
+        # Full details go to the server log only. The client gets a generic message plus the
+        # failing stage and exception class name: enough to debug, never a value or secret.
+        log.exception("chat failed during %s", stage)
+        yield _sse(
+            {
+                "message": "Sorry, something went wrong. Please try again.",
+                "stage": stage,
+                "type": type(exc).__name__,
+            },
+            event="error",
+        )
 
 
 @router.post("/chat")
