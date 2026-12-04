@@ -1,0 +1,79 @@
+name: Deploy
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency: deploy
+
+env:
+  IMAGE: ghcr.io/siddharth2704/ask-sid
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run mypy
+      - run: uv run pytest -q
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          build-args: GIT_SHA=${{ github.sha }}
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+      URL: ${{ vars.RENDER_URL }}
+      NEW: ${{ github.sha }}
+      PREV: ${{ github.event.before }}
+    steps:
+      - name: Deploy new image to Render
+        run: curl -fsS -X POST "$HOOK&imgURL=${{ env.IMAGE }}:$NEW"
+      - name: Smoke test (live service must report the new SHA)
+        id: smoke
+        run: |
+          # Free tier can cold-start, so allow up to ~6 minutes.
+          for i in $(seq 1 36); do
+            if curl -fsS --max-time 30 "$URL/health" | grep -q "\"version\":\"$NEW\""; then
+              curl -fsS --max-time 30 -X POST "$URL/chat" \
+                -H 'content-type: application/json' -d '{"message":"ping"}' | grep -q 'data: ping'
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
+      - name: Roll back to previous image
+        if: failure() && steps.smoke.outcome == 'failure'
+        run: |
+          echo "Smoke test failed; redeploying $PREV"
+          curl -fsS -X POST "$HOOK&imgURL=${{ env.IMAGE }}:$PREV"
+          exit 1

@@ -1,0 +1,6 @@
+# Local development only. Production runs on Render (see CLAUDE.md).
+services:
+  app:
+    build: ..
+    ports:
+      - "8000:8000"
