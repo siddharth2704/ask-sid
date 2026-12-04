@@ -1,8 +1,25 @@
+import json
+
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.rag import service
+from app.rag.retrieve import Hit
 
-client = TestClient(app)
+client = TestClient(app)  # no `with`: lifespan (model warmup) is not run in tests
+
+HIT = Hit("Built a vocoder.", "projects.md", "Voice", 1.0)
+
+
+def _events(text: str) -> list[tuple[str, object]]:
+    out = []
+    for block in text.strip().split("\n\n"):
+        lines = block.split("\n")
+        event = next((ln[7:] for ln in lines if ln.startswith("event: ")), "message")
+        data = json.loads(next(ln[6:] for ln in lines if ln.startswith("data: ")))
+        out.append((event, data))
+    return out
 
 
 def test_health() -> None:
@@ -12,13 +29,28 @@ def test_health() -> None:
     assert "version" in r.json()
 
 
-def test_chat_echoes_as_sse() -> None:
-    r = client.post("/chat", json={"message": "hello sid"})
-    assert r.status_code == 200
+def test_chat_streams_tokens_then_sources_then_done(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(service, "find_context", lambda q: [HIT])
+    monkeypatch.setattr(
+        service, "generate", lambda q, h: iter(["Built ", "a\nvocoder [projects.md]"])
+    )
+    r = client.post("/chat", json={"message": "what did sid build?"})
     assert r.headers["content-type"].startswith("text/event-stream")
-    assert "data: hello\n\n" in r.text
-    assert "data: sid\n\n" in r.text
-    assert r.text.endswith("data: [DONE]\n\n")
+    events = _events(r.text)
+    assert events[0] == ("message", "Built ")
+    assert events[1] == ("message", "a\nvocoder [projects.md]")  # newline survives framing
+    assert events[2] == ("sources", [{"source": "projects.md", "section": "Voice"}])
+    assert events[3] == ("done", "[DONE]")
+
+
+def test_chat_hides_internal_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom(q: str) -> list[Hit]:
+        raise RuntimeError("qdrant password leaked here")
+
+    monkeypatch.setattr(service, "find_context", boom)
+    r = client.post("/chat", json={"message": "hi"})
+    assert "leaked" not in r.text
+    assert _events(r.text)[0][0] == "error"
 
 
 def test_chat_rejects_empty_message() -> None:
