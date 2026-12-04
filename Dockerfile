@@ -22,6 +22,7 @@ WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
 COPY --from=builder --chown=app /models /models
 COPY app ./app
+COPY web ./web
 # Render injects PORT; default to 8000 for local runs.
 ENV FASTEMBED_CACHE_PATH=/models PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PORT=8000 GIT_SHA=$GIT_SHA
 USER app

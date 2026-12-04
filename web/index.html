@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask Sid</title>
+<meta name="description" content="Ask questions about Sid's work, projects and publications. Answers come only from Sid's public documents.">
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --text: #1d1d1b; --muted: #6b6b66;
+    --border: #e2e2dd; --accent: #2f5fd0; --accent-text: #ffffff;
+    --user-bg: #2f5fd0; --user-text: #ffffff; --chip: #eef1fb; --err: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141416; --surface: #1d1d20; --text: #ececea; --muted: #9a9a95;
+      --border: #2e2e32; --accent: #6f93f0; --accent-text: #0e0e10;
+      --user-bg: #3a5bb8; --user-text: #ffffff; --chip: #25283a; --err: #f2b8b5;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex; flex-direction: column;
+  }
+  header { padding: 14px 16px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  header h1 { margin: 0; font-size: 1.05rem; }
+  header p { margin: 2px 0 0; font-size: .85rem; color: var(--muted); }
+  main { flex: 1; overflow-y: auto; padding: 16px; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  .msg { margin: 0 0 14px; display: flex; flex-direction: column; }
+  .msg.user { align-items: flex-end; }
+  .bubble {
+    padding: 10px 14px; border-radius: 16px; max-width: 90%;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .user .bubble { background: var(--user-bg); color: var(--user-text); border-bottom-right-radius: 4px; }
+  .bot .bubble { background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+  .bot .bubble.error { color: var(--err); }
+  .status { font-size: .85rem; color: var(--muted); margin-top: 4px; }
+  .sources { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; font-size: .8rem; }
+  .sources span { color: var(--muted); }
+  .chip { background: var(--chip); color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; }
+  .intro { color: var(--muted); margin-bottom: 14px; }
+  .suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .suggestions button {
+    font: inherit; font-size: .9rem; cursor: pointer; color: var(--text);
+    background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px;
+  }
+  .suggestions button:hover { border-color: var(--accent); }
+  form { padding: 12px 16px; border-top: 1px solid var(--border); background: var(--surface); }
+  .row { max-width: 760px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; }
+  textarea {
+    flex: 1; resize: none; font: inherit; color: var(--text); background: var(--bg);
+    border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; max-height: 140px;
+  }
+  textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #send {
+    font: inherit; cursor: pointer; border: 0; border-radius: 12px; padding: 10px 18px;
+    background: var(--accent); color: var(--accent-text); font-weight: 600;
+  }
+  #send:disabled { opacity: .5; cursor: not-allowed; }
+  footer { max-width: 760px; margin: 6px auto 0; font-size: .75rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ask Sid</h1>
+  <p>Answers come only from Sid's public documents and cite their source.</p>
+</header>
+
+<main id="log" aria-live="polite">
+  <div class="wrap">
+    <p class="intro">Ask about Sid's work, projects and skills. If the documents don't cover it, I'll say so.</p>
+    <div class="suggestions" id="suggestions"></div>
+    <div id="messages"></div>
+  </div>
+</main>
+
+<form id="form">
+  <div class="row">
+    <textarea id="input" rows="1" maxlength="2000" placeholder="Ask a question…" aria-label="Your question" required></textarea>
+    <button id="send" type="submit">Send</button>
+  </div>
+  <footer>AI can make mistakes. Check the cited source for anything important.</footer>
+</form>
+
+<script>
+  // Edit these once the real corpus is in.
+  const SUGGESTIONS = [
+    "What projects has Alex built?",
+    "Which languages and tools does Alex use?",
+    "What roles is Alex looking for?",
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  const messages = $("messages"), input = $("input"), send = $("send"), log = $("log");
+
+  for (const q of SUGGESTIONS) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = q;
+    b.addEventListener("click", () => ask(q));
+    $("suggestions").appendChild(b);
+  }
+
+  function addMessage(role, text) {
+    const wrap = document.createElement("div");
+    wrap.className = "msg " + role;
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    bubble.textContent = text;           // never innerHTML: model output is untrusted
+    wrap.appendChild(bubble);
+    messages.appendChild(wrap);
+    log.scrollTop = log.scrollHeight;
+    return { wrap, bubble };
+  }
+
+  // Parse one SSE block ("event: x\ndata: <json>") into {event, data}.
+  function parseBlock(block) {
+    let event = "message", data = null;
+    for (const line of block.split("\n")) {
+      if (line.startsWith("event: ")) event = line.slice(7);
+      else if (line.startsWith("data: ")) data = JSON.parse(line.slice(6));
+    }
+    return data === null ? null : { event, data };
+  }
+
+  let busy = false;
+  async function ask(question) {
+    question = question.trim();
+    if (!question || busy) return;
+    busy = true; send.disabled = true; input.value = ""; autosize();
+    $("suggestions").style.display = "none";
+    addMessage("user", question);
+    const { wrap, bubble } = addMessage("bot", "");
+    const status = document.createElement("div");
+    status.className = "status"; status.textContent = "Thinking…";
+    wrap.appendChild(status);
+    const wake = setTimeout(() => {
+      status.textContent = "Waking up the server (the free tier sleeps when idle). This can take up to a minute…";
+    }, 6000);
+
+    let answer = "", sources = [];
+    try {
+      const res = await fetch("/chat", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ message: question }),
+      });
+      if (!res.ok || !res.body) throw new Error("HTTP " + res.status);
+      const reader = res.body.getReader(), dec = new TextDecoder();
+      let buf = "";
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf("\n\n")) !== -1) {
+          const msg = parseBlock(buf.slice(0, i)); buf = buf.slice(i + 2);
+          if (!msg) continue;
+          if (msg.event === "message") {
+            clearTimeout(wake); status.remove();
+            answer += msg.data; bubble.textContent = answer;
+            log.scrollTop = log.scrollHeight;
+          } else if (msg.event === "sources") {
+            sources = msg.data;
+          } else if (msg.event === "error") {
+            throw new Error(msg.data.message || "error");
+          }
+        }
+      }
+      showSources(wrap, answer, sources);
+    } catch (e) {
+      bubble.textContent = "Sorry, something went wrong. Please try again.";
+      bubble.classList.add("error");
+    } finally {
+      clearTimeout(wake); status.remove();
+      busy = false; send.disabled = false; input.focus();
+    }
+  }
+
+  // Show only sources the answer actually cites, e.g. "[projects.md]". Refusals cite none.
+  function showSources(wrap, answer, sources) {
+    const cited = new Map();
+    for (const s of sources) if (answer.includes(s.source) && !cited.has(s.source)) cited.set(s.source, s);
+    if (!cited.size) return;
+    const box = document.createElement("div");
+    box.className = "sources";
+    const label = document.createElement("span"); label.textContent = "Sources:";
+    box.appendChild(label);
+    for (const s of cited.values()) {
+      const c = document.createElement("span");
+      c.className = "chip";
+      c.textContent = s.section ? `${s.source} › ${s.section}` : s.source;
+      box.appendChild(c);
+    }
+    wrap.appendChild(box);
+  }
+
+  function autosize() {
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 140) + "px";
+    // Only show a scrollbar once the text really exceeds the max height.
+    input.style.overflowY = input.scrollHeight > 140 ? "auto" : "hidden";
+  }
+  input.addEventListener("input", autosize);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("form").requestSubmit(); }
+  });
+  $("form").addEventListener("submit", (e) => { e.preventDefault(); ask(input.value); });
+  input.focus();
+</script>
+</body>
+</html>
