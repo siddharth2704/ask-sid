@@ -87,3 +87,12 @@ def test_error_event_includes_http_status_when_available(monkeypatch: pytest.Mon
     assert isinstance(data, dict)
     assert data["status"] == 403
     assert "abc123" not in r.text
+
+
+def test_ui_is_served_at_root_without_shadowing_the_api() -> None:
+    page = client.get("/")
+    assert page.status_code == 200
+    assert page.headers["content-type"].startswith("text/html")
+    assert "Ask Sid" in page.text
+    assert client.get("/health").json()["status"] == "ok"  # API routes still win over the mount
+    assert client.get("/docs").status_code == 200
