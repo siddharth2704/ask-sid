@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Phase 0 skeleton exists: FastAPI `/health` and `/chat` (SSE echo placeholder), multi-stage Dockerfile, `deploy/` local-dev compose, CI/deploy workflows. The sections below summarize the full plan (`Personal Ask Sid Chatbot Project Plan.docx`, gitignored, local only). Python is managed with `uv` (the Windows `python` is only the Store stub); Docker is not installed locally, so image builds are verified in CI.
+Phase 0 is done and Phase 1 is half done: `/chat` runs the real RAG path (hybrid retrieval over Qdrant Cloud, answer generation via Groq, SSE with a final `sources` event). Still missing from Phase 1: the 50-question eval, the real corpus (only the fake `corpus_sample/` exists), a relevance-score threshold, and citing only sources the answer actually used (currently `sources` lists every retrieved chunk, even on refusals). The full plan is in `Personal Ask Sid Chatbot Project Plan.docx` (gitignored, local only). Python is managed with `uv` (the Windows `python` is only the Store stub); Docker is not installed locally, so image builds are verified in CI.
 
 ## Commands
 
@@ -30,6 +30,14 @@ Key decisions already made (don't re-litigate without asking):
 - Host changed from Oracle (needs a credit card, which the owner lacks) to **Render free tier** (amd64 only, no multi-arch needed; 512 MB RAM; sleeps after ~15 min idle, so cold starts hurt TTFT; no room for local Qdrant/llama.cpp, so use Qdrant Cloud free and drop the llama.cpp fallback or run it elsewhere). Hugging Face Spaces is still not the main host.
 - Hand-write the harness/guardrails first, then consider LiteLLM/NeMo.
 
+Operational notes learned the hard way:
+- **Memory:** Render free tier is 512 MB. A local bge-small model got the container OOM-killed, so dense embeddings are a hosted API call (`EMBED_*` vars, Gemini by default, 768 dims). Changing the embedding model or dimension means a new Qdrant collection and a re-ingest.
+- **Qdrant Cloud vs local mode:** local mode (used in tests) ignores things the cloud enforces. The privacy filter field `tier` must have a payload index (`ensure_collection` creates it). When `/chat` fails in prod, the SSE error event carries `stage`, exception `type` and HTTP `status` (never values); `uv run --env-file .env python -m app.rag.diagnose` inspects the cluster.
+- **Groq models:** `llama-3.3-70b-versatile` is Enterprise-only (404 on free keys); default is `openai/gpt-oss-120b`, overridable with `LLM_MODEL`. Check Groq's model list before choosing.
+- **Prod config lives in Render's Environment tab** (`LLM_API_KEY`, `EMBED_API_KEY`, `QDRANT_URL`, `QDRANT_API_KEY`, `QDRANT_COLLECTION`, `CONTACT_EMAIL`), separate from GitHub secrets. Fake sample data is in collection `sample2`; the real corpus will go in `public`.
+- **Rollback** redeploys the git tag `last-good`, which only advances after a passing smoke test. The smoke test asks a real question through Qdrant and Groq, so a failing config rolls back instead of going live.
+- **Never put keys on the command line or in chat.** The `!` shell has no interactive input, so `read -s` prompts do not work; use `.env` with `uv run --env-file .env`.
+
 ## Planned architecture
 
 FastAPI (async, SSE streaming) backend; request path: edge checks → input guards → retrieval → generation → output guards → streamed answer. Planned layout:
@@ -37,7 +45,7 @@ FastAPI (async, SSE streaming) backend; request path: edge checks → input guar
 ```
 app/api/       FastAPI routes, SSE streaming
 app/harness/   providers, router, retries/backoff+jitter, token budgets, semantic cache, fallback chain
-app/rag/       ingest, chunk, embed (bge-small-en-v1.5, CPU), retrieve (Qdrant, hybrid + rerank), 
+app/rag/       ingest, chunk, embed (dense via hosted OpenAI-compatible API, BM25 local), retrieve (Qdrant hybrid + RRF; reranking not yet), answer, service, diagnose
 app/guards/    input, output, PII (Presidio + regex), rate limit
 app/prompts/   versioned prompt templates
 web/           static chat UI
@@ -47,7 +55,7 @@ deploy/        docker-compose.yml (local dev)
 .github/workflows/ci.yml (PR) and deploy.yml (push to main)
 ```
 
-Fallback order: Groq → Gemini → llama.cpp on VM. Qdrant payload filters enforce privacy tiers. Observability via Langfuse + structured JSON logs.
+Fallback order (target): Groq → Gemini; the llama.cpp-on-VM tier has no host on Render free. Qdrant payload filters enforce privacy tiers. Observability via Langfuse + structured JSON logs.
 
 ## Privacy rules (hard constraints)
 
@@ -55,13 +63,13 @@ Fallback order: Groq → Gemini → llama.cpp on VM. Qdrant payload filters enfo
 - **Public tier** (resume, publications, project write-ups, skills): indexed in the public collection; retrieval must filter to that collection only.
 - **Contact-only** (phone, address, salary, notice period): not indexed; bot replies "Contact Sid at <email>".
 - **Never** (ID numbers, financial, health, family, employer-confidential data such as internal Belvilla workbooks/metrics/homeowner data): never enter any part of the pipeline.
-- The raw corpus lives in a separate private store and **never in git**. Secrets live only in GitHub Secrets and the VM's `.env`, never in images.
+- The raw corpus lives in a separate private store and **never in git**. Secrets live only in GitHub Secrets and the Render environment variables (local dev: gitignored `.env`, see `.env.example`), never in images.
 - Retrieved chunks are wrapped in delimiters and labeled as data in the prompt (prompt-injection defense).
 
 ## CI/CD plan
 
 - `ci.yml` (PR): Ruff + mypy, unit tests with the LLM mocked, eval gate (QA + red-team against Groq; fails below threshold), Docker build without push.
-- `deploy.yml` (main): test → build amd64 → push `ghcr.io/siddharth2704/ask-sid:<sha>` and `latest` → POST Render deploy hook with `imgURL=<image>:<sha>` → smoke test (`/health` version == sha, plus a canned `/chat`) → on failure redeploy `github.event.before` SHA.
+- `deploy.yml` (main): test → build amd64 → push `ghcr.io/siddharth2704/ask-sid:<sha>` and `latest` → POST Render deploy hook with `imgURL=<image>:<sha>` → smoke test (`/health` version == sha, plus a canned `/chat`) → on success move the `last-good` tag to this SHA; on failure redeploy the `last-good` SHA.
 
 ## Success criteria / phase gates
 
