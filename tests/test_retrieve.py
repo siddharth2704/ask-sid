@@ -1,11 +1,17 @@
 from pathlib import Path
 
+import pytest
 from qdrant_client import QdrantClient, models
 
 from app.config import Settings
 from app.rag.chunk import chunk_document
 from app.rag.retrieve import retrieve
 from app.rag.store import PUBLIC_TIER, ensure_collection, get_client, upsert_chunks
+
+
+@pytest.fixture(autouse=True)
+def _use_fake_embeddings(fake_embeddings: None) -> None:
+    pass
 
 
 def _setup(tmp_path: Path) -> tuple[Settings, QdrantClient]:

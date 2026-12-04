@@ -2,9 +2,9 @@ import hashlib
 
 from qdrant_client import QdrantClient, models
 
-from app.config import Settings
+from app.config import Settings, get_settings
 from app.rag.chunk import Chunk
-from app.rag.embed import DENSE_DIM, embed_dense, embed_sparse
+from app.rag.embed import embed_dense, embed_sparse
 
 PUBLIC_TIER = "public"
 
@@ -21,7 +21,9 @@ def ensure_collection(client: QdrantClient, name: str) -> None:
     client.create_collection(
         name,
         vectors_config={
-            "dense": models.VectorParams(size=DENSE_DIM, distance=models.Distance.COSINE)
+            "dense": models.VectorParams(
+                size=get_settings().embed_dim, distance=models.Distance.COSINE
+            )
         },
         sparse_vectors_config={"bm25": models.SparseVectorParams(modifier=models.Modifier.IDF)},
     )
