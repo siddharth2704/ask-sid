@@ -16,17 +16,19 @@ def get_client(s: Settings) -> QdrantClient:
 
 
 def ensure_collection(client: QdrantClient, name: str) -> None:
-    if client.collection_exists(name):
-        return
-    client.create_collection(
-        name,
-        vectors_config={
-            "dense": models.VectorParams(
-                size=get_settings().embed_dim, distance=models.Distance.COSINE
-            )
-        },
-        sparse_vectors_config={"bm25": models.SparseVectorParams(modifier=models.Modifier.IDF)},
-    )
+    if not client.collection_exists(name):
+        client.create_collection(
+            name,
+            vectors_config={
+                "dense": models.VectorParams(
+                    size=get_settings().embed_dim, distance=models.Distance.COSINE
+                )
+            },
+            sparse_vectors_config={"bm25": models.SparseVectorParams(modifier=models.Modifier.IDF)},
+        )
+    # The privacy filter (tier == "public") runs on every query. Qdrant Cloud can reject
+    # filters on unindexed fields, so index it. Idempotent: safe to repeat on each ingest.
+    client.create_payload_index(name, "tier", models.PayloadSchemaType.KEYWORD)
 
 
 def upsert_chunks(client: QdrantClient, name: str, chunks: list[Chunk]) -> None:
