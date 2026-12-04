@@ -9,10 +9,11 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     uv sync --frozen --no-dev --no-install-project
 
-# Bake the embedding models into the image: Render disk is ephemeral, so otherwise every
-# deploy and wake-up would re-download ~130 MB.
+# Bake the small local BM25 model into the image (Render disk is ephemeral, so otherwise
+# every deploy and wake-up would re-download it). Dense embeddings are a hosted API call.
 ENV FASTEMBED_CACHE_PATH=/models
-RUN /app/.venv/bin/python -c "from fastembed import SparseTextEmbedding, TextEmbedding; TextEmbedding('BAAI/bge-small-en-v1.5'); SparseTextEmbedding('Qdrant/bm25')"
+RUN /app/.venv/bin/python -c "from fastembed import SparseTextEmbedding; SparseTextEmbedding('Qdrant/bm25')"
+
 
 FROM python:3.12-slim
 ARG GIT_SHA=dev

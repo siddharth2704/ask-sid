@@ -9,7 +9,14 @@ class Settings:
     qdrant_api_key: str | None = os.environ.get("QDRANT_API_KEY")
     qdrant_path: str = os.environ.get("QDRANT_PATH", ".qdrant_local")
     collection: str = os.environ.get("QDRANT_COLLECTION", "public")
-    embed_model: str = os.environ.get("EMBED_MODEL", "BAAI/bge-small-en-v1.5")
+    # Dense embeddings come from a hosted OpenAI-compatible API: a local model did not fit
+    # in Render free-tier RAM (512 MB). Defaults target the Gemini embeddings endpoint.
+    embed_base_url: str = os.environ.get(
+        "EMBED_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/"
+    )
+    embed_api_key: str = os.environ.get("EMBED_API_KEY", "")
+    embed_model: str = os.environ.get("EMBED_MODEL", "gemini-embedding-001")
+    embed_dim: int = int(os.environ.get("EMBED_DIM", "768"))
     # One OpenAI-compatible interface: switching Groq/Gemini/vLLM is an env change.
     llm_base_url: str = os.environ.get("LLM_BASE_URL", "https://api.groq.com/openai/v1")
     llm_api_key: str = os.environ.get("LLM_API_KEY", "")

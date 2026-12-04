@@ -8,7 +8,7 @@ from qdrant_client import QdrantClient
 
 from app.config import get_settings
 from app.rag.answer import stream_answer
-from app.rag.embed import embed_dense
+from app.rag.embed import sparse_model
 from app.rag.retrieve import Hit, retrieve
 from app.rag.store import get_client
 
@@ -25,8 +25,8 @@ def _llm() -> OpenAI:
 
 
 def warmup() -> None:
-    """Load the embedding model at startup so the first user question isn't slow."""
-    embed_dense(["warmup"])
+    """Load the local BM25 model at startup so the first question is not slow."""
+    sparse_model()  # load the small local BM25 model; dense embeddings are a remote call
 
 
 def find_context(question: str) -> list[Hit]:
