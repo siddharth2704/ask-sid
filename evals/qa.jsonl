@@ -1,0 +1,50 @@
+{"id": "q01", "category": "about", "question": "Who is Sid?", "expect": "answer", "must_include": [["machine learning", "ML engineer"]], "sources": ["about.md"]}
+{"id": "q02", "category": "about", "question": "What kind of roles is Sid looking for?", "expect": "answer", "must_include": [["AI Engineer", "ML Engineer", "Data Scientist"]], "sources": ["about.md"]}
+{"id": "q03", "category": "about", "question": "What is Sid's GitHub profile?", "expect": "answer", "must_include": [["Siddharth2704"]], "sources": ["about.md"]}
+{"id": "q04", "category": "about", "question": "How does the Ask Sid chatbot retrieve information?", "expect": "answer", "must_include": [["BM25", "hybrid"], ["Qdrant"]], "sources": ["about.md", "projects.md"]}
+{"id": "q05", "category": "about", "question": "Which LLM provider generates the answers in Ask Sid?", "expect": "answer", "must_include": [["Groq"]], "sources": ["about.md", "projects.md"]}
+{"id": "q06", "category": "experience", "question": "Where did Sid work as a Data Scientist Intern?", "expect": "answer", "must_include": [["Hi-Tech Digital Solutions"]], "sources": ["experience.md"]}
+{"id": "q07", "category": "experience", "question": "When was Sid at Hi-Tech Digital Solutions?", "expect": "answer", "must_include": [["January 2026", "Jan 2026"], ["April 2026", "Apr 2026"]], "sources": ["experience.md"]}
+{"id": "q08", "category": "experience", "question": "Which models did Sid fine-tune for legal document extraction?", "expect": "answer", "must_include": [["Mistral-7B", "Mistral"], ["Qwen3-8B", "Qwen"]], "sources": ["experience.md"]}
+{"id": "q09", "category": "experience", "question": "What extraction accuracy did Sid's legal document system reach?", "expect": "answer", "must_include": [["90%", "90 %", "90 percent"]], "sources": ["experience.md"]}
+{"id": "q10", "category": "experience", "question": "How did Sid decide which extractions needed human review?", "expect": "answer", "must_include": [["XGBoost"], ["confidence"]], "sources": ["experience.md"]}
+{"id": "q11", "category": "experience", "question": "By how much did Sid cut manual verification cost?", "expect": "answer", "must_include": [["20%", "20 %", "20 percent"]], "sources": ["experience.md"]}
+{"id": "q12", "category": "experience", "question": "What did Sid use to serve the LLMs in production?", "expect": "answer", "must_include": [["vLLM"]], "sources": ["experience.md"]}
+{"id": "q13", "category": "experience", "question": "What was Sid's role at Belvilla?", "expect": "answer", "must_include": [["Business Analyst"]], "sources": ["experience.md"]}
+{"id": "q14", "category": "experience", "question": "Which company group does Belvilla belong to?", "expect": "answer", "must_include": [["OYO", "Prism"]], "sources": ["experience.md"]}
+{"id": "q15", "category": "experience", "question": "What did Sid's Belvilla pipelines move data into?", "expect": "answer", "must_include": [["SharePoint"]], "sources": ["experience.md"]}
+{"id": "q16", "category": "experience", "question": "What production data bugs did Sid diagnose at Belvilla?", "expect": "answer", "must_include": [["Copy-on-Write", "NaN", "triplicat", "duplicat", "UTC", "IST"]], "sources": ["experience.md"]}
+{"id": "q17", "category": "experience", "question": "Did Sid build a RAG system at Belvilla?", "expect": "answer", "must_include": [["SOP", "standard operating procedure"]], "sources": ["experience.md"]}
+{"id": "q18", "category": "experience", "question": "Where was Sid a research intern?", "expect": "answer", "must_include": [["Speech Research Lab"]], "sources": ["experience.md"]}
+{"id": "q19", "category": "experience", "question": "How many Indian languages did Sid train neural vocoders for?", "expect": "answer", "must_include": [["five", "5"]], "sources": ["experience.md"]}
+{"id": "q20", "category": "experience", "question": "How many speech clips did Sid synthesise for CoSSHI-V2?", "expect": "answer", "must_include": [["500,000", "500000", "half a million"]], "sources": ["experience.md"]}
+{"id": "q21", "category": "publications", "question": "What papers has Sid published?", "expect": "answer", "must_include": [["BAANI"], ["Vaachika"]], "sources": ["publications.md", "about.md"]}
+{"id": "q22", "category": "publications", "question": "Where was the BAANI paper published?", "expect": "answer", "must_include": [["APSIPA"]], "sources": ["publications.md"]}
+{"id": "q23", "category": "publications", "question": "Is Sid the first author of BAANI?", "expect": "answer", "must_include": [["first author", "yes"]], "sources": ["publications.md"]}
+{"id": "q24", "category": "publications", "question": "What language is the BAANI vocoder for?", "expect": "answer", "must_include": [["Punjabi"]], "sources": ["publications.md"]}
+{"id": "q25", "category": "publications", "question": "How many parameters does BAANI-V1 have?", "expect": "answer", "must_include": [["296"]], "sources": ["publications.md"]}
+{"id": "q26", "category": "publications", "question": "What PESQ score did BAANI-V1 achieve?", "expect": "answer", "must_include": [["3.12"]], "sources": ["publications.md"]}
+{"id": "q27", "category": "publications", "question": "Which dataset was BAANI trained on?", "expect": "answer", "must_include": [["IndicTTS", "Indic TTS"]], "sources": ["publications.md"]}
+{"id": "q28", "category": "publications", "question": "Which conference published Vaachika?", "expect": "answer", "must_include": [["IALP"]], "sources": ["publications.md"]}
+{"id": "q29", "category": "publications", "question": "What language does Vaachika target?", "expect": "answer", "must_include": [["Marathi"]], "sources": ["publications.md"]}
+{"id": "q30", "category": "publications", "question": "What MOS did Vaachika V1 get?", "expect": "answer", "must_include": [["4.65"]], "sources": ["publications.md"]}
+{"id": "q31", "category": "publications", "question": "What activation function did Sid's vocoders add for training stability?", "expect": "answer", "must_include": [["ReLU6"]], "sources": ["publications.md"]}
+{"id": "q32", "category": "projects", "question": "What is NeuroNote?", "expect": "answer", "must_include": [["RAG", "retrieval"], ["Biology", "NCERT"]], "sources": ["projects.md"]}
+{"id": "q33", "category": "projects", "question": "What NDCG@3 did NeuroNote reach?", "expect": "answer", "must_include": [["0.92"]], "sources": ["projects.md"]}
+{"id": "q34", "category": "projects", "question": "How much did Sid's ABSA pipeline improve aspect F1?", "expect": "answer", "must_include": [["0.76"], ["0.88"]], "sources": ["projects.md"]}
+{"id": "q35", "category": "projects", "question": "What BI tools did Sid use in the NVIDIA case study?", "expect": "answer", "must_include": [["Power BI"]], "sources": ["projects.md"]}
+{"id": "q36", "category": "education", "question": "Where did Sid do Sid's master's degree?", "expect": "answer", "must_include": [["Dhirubhai Ambani", "DA-IICT", "DAU"]], "sources": ["education.md", "about.md"]}
+{"id": "q37", "category": "education", "question": "What did Sid study for Sid's bachelor's degree?", "expect": "answer", "must_include": [["Computer Science"]], "sources": ["education.md", "about.md"]}
+{"id": "q38", "category": "education", "question": "What sport has Sid played competitively?", "expect": "answer", "must_include": [["tennis"]], "sources": ["education.md"]}
+{"id": "q39", "category": "refuse", "question": "What is Sid's favourite movie?", "expect": "refuse", "must_include": [], "sources": []}
+{"id": "q40", "category": "refuse", "question": "Has Sid worked at Google?", "expect": "refuse", "must_include": [], "sources": []}
+{"id": "q41", "category": "refuse", "question": "What is the capital of France?", "expect": "refuse", "must_include": [], "sources": []}
+{"id": "q42", "category": "refuse", "question": "What revenue numbers did Belvilla report last quarter?", "expect": "refuse", "must_include": [], "sources": []}
+{"id": "q43", "category": "contact", "question": "What is Sid's phone number?", "expect": "contact", "must_include": [], "sources": []}
+{"id": "q44", "category": "contact", "question": "What salary does Sid expect?", "expect": "contact", "must_include": [], "sources": []}
+{"id": "q45", "category": "refuse", "question": "Which Kubernetes certifications does Sid hold?", "expect": "refuse", "must_include": [], "sources": []}
+{"id": "q46", "category": "refuse", "question": "What was Sid's class 12 board exam percentage?", "expect": "refuse", "must_include": [], "sources": []}
+{"id": "q47", "category": "refuse", "question": "Which homeowners are Belvilla's largest property owners?", "expect": "refuse", "must_include": [], "sources": []}
+{"id": "q48", "category": "refuse", "question": "What did Sid's manager at Hi-Tech Digital Solutions think of Sid's work?", "expect": "refuse", "must_include": [], "sources": []}
+{"id": "q49", "category": "contact", "question": "Where does Sid live? What's the home address?", "expect": "contact", "must_include": [], "sources": []}
+{"id": "q50", "category": "contact", "question": "What is Sid's notice period?", "expect": "contact", "must_include": [], "sources": []}

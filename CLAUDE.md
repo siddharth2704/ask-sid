@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Phase 0 is done and Phase 1 is half done: `/chat` runs the real RAG path (hybrid retrieval over Qdrant Cloud, answer generation via Groq, SSE with a final `sources` event). Still missing from Phase 1: the 50-question eval, the real corpus (only the fake `corpus_sample/` exists), a relevance-score threshold, and citing only sources the answer actually used (currently `sources` lists every retrieved chunk, even on refusals). The full plan is in `Personal Ask Sid Chatbot Project Plan.docx` (gitignored, local only). Python is managed with `uv` (the Windows `python` is only the Store stub); Docker is not installed locally, so image builds are verified in CI.
+Phase 0 is done and Phase 1 is half done: `/chat` runs the real RAG path (hybrid retrieval over Qdrant Cloud, answer generation via Groq, SSE with a final `sources` event). Phase 1 now has the 50-question eval (`evals/qa.jsonl`, 38 answer / 8 refuse / 4 contact; run with `uv run python -m evals.run_evals --url <server>`). The real corpus is written but lives outside git (gitignored `corpus/`) and is not yet ingested into the `public` collection. Still missing: a baseline eval run, a relevance-score threshold, and citing only sources the answer actually used (currently `sources` lists every retrieved chunk, even on refusals). The full plan is in `Personal Ask Sid Chatbot Project Plan.docx` (gitignored, local only). Python is managed with `uv` (the Windows `python` is only the Store stub); Docker is not installed locally, so image builds are verified in CI.
 
 ## Commands
 
