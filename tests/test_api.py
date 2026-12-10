@@ -48,7 +48,7 @@ def test_chat_hides_internal_errors(monkeypatch: pytest.MonkeyPatch) -> None:
         raise RuntimeError("qdrant password leaked here")
 
     monkeypatch.setattr(service, "find_context", boom)
-    r = client.post("/chat", json={"message": "hi"})
+    r = client.post("/chat", json={"message": "what did sid build?"})
     assert "leaked" not in r.text
     event, data = _events(r.text)[0]
     assert event == "error"
@@ -66,7 +66,7 @@ def test_error_event_names_stage_and_exception_type_only(monkeypatch: pytest.Mon
         raise KeyError("sk-secret-value")
 
     monkeypatch.setattr(service, "generate", boom)
-    r = client.post("/chat", json={"message": "hi"})
+    r = client.post("/chat", json={"message": "what did sid build?"})
     event, data = _events(r.text)[0]
     assert event == "error"
     assert isinstance(data, dict)
@@ -82,7 +82,7 @@ def test_error_event_includes_http_status_when_available(monkeypatch: pytest.Mon
         raise HttpError("forbidden: key=abc123")
 
     monkeypatch.setattr(service, "find_context", boom)
-    r = client.post("/chat", json={"message": "hi"})
+    r = client.post("/chat", json={"message": "what did sid build?"})
     data = _events(r.text)[0][1]
     assert isinstance(data, dict)
     assert data["status"] == 403
@@ -96,3 +96,15 @@ def test_ui_is_served_at_root_without_shadowing_the_api() -> None:
     assert "Ask Sid" in page.text
     assert client.get("/health").json()["status"] == "ok"  # API routes still win over the mount
     assert client.get("/docs").status_code == 200
+
+
+def test_greeting_is_answered_without_retrieval_or_llm(monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom(*_: object) -> list[Hit]:
+        raise AssertionError("greetings must not hit Qdrant or the LLM")
+
+    monkeypatch.setattr(service, "find_context", boom)
+    monkeypatch.setattr(service, "generate", boom)
+    events = _events(client.post("/chat", json={"message": "Hi!"}).text)
+    assert events[0][0] == "message" and str(events[0][1]).startswith("Hi! I'm Ask Sid")
+    assert "Publications" in str(events[0][1])
+    assert events[1:] == [("sources", []), ("done", "[DONE]")]

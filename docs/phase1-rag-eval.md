@@ -154,9 +154,7 @@ each request carries ~5 chunks of context, and the default 1 s delay sent them t
 In `app/rag/answer.py`, every streamed token goes through a character translation table:
 
 ```python
-_NORMALIZE = str.maketrans(
-    {"【": "[", "】": "]", " ": " ", " ": " ", "‑": "-"}
-)
+_NORMALIZE = str.maketrans({"【": "[", "】": "]", " ": " ", " ": " ", "‑": "-"})
 ```
 
 Why this design:
@@ -224,6 +222,31 @@ its pair arrives.
 
 ---
 
+### 4.8 Greetings and "what can you do?"
+
+Saying "Hi" used to go through retrieval and the LLM, which found nothing relevant and replied
+"I don't know based on Siddharth's documents." That is correct by the rules, but a bad first
+impression.
+
+`app/rag/smalltalk.py` short-circuits small talk **before** retrieval: if the *whole* message
+(lower-cased, trailing punctuation stripped) is a greeting ("hi", "hello!", "good morning",
+"hey there"), a capability question ("what can you do?", "help", "who are you") or thanks, the
+server streams a fixed reply listing what the bot covers (experience, publications, projects,
+skills, education) using the same SSE event shape (`message`, empty `sources`, `done`).
+
+Why this design:
+
+- **Deterministic and free:** no Qdrant query, no Groq tokens, instant, always worded the same.
+  An LLM-generated greeting could drift, or invent capabilities the bot doesn't have.
+- **Whole-message match only:** "hi, where did Siddharth study?" still goes to RAG, and
+  "history of BAANI" (starts with "hi") is not mistaken for a greeting. Both are unit-tested.
+- **Same SSE contract:** the UI needed no changes, and the reply's Markdown bullets render via
+  the renderer from §4.7.
+- **Trade-off:** the capability list is hand-written, so it must be updated when the corpus gains
+  a new area (a test checks that it names every current area).
+
+---
+
 ## 5. Results summary
 
 | Run | Change | Score |
@@ -234,7 +257,7 @@ its pair arrives.
 | 4 | Sid → Siddharth, CoSSHI-V2 removed, collection rebuilt | **50/50 (100%)** |
 
 By category on run 4: about 5/5, contact 4/4, education 3/3, experience 14/14, projects 4/4,
-publications 12/12, refuse 8/8. Unit tests: 25 passing; ruff and mypy (strict) clean.
+publications 12/12, refuse 8/8. Unit tests: 45 passing (after §4.8); ruff and mypy (strict) clean.
 
 ---
 

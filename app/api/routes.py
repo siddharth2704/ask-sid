@@ -7,7 +7,7 @@ from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from app.rag import service
+from app.rag import service, smalltalk
 
 router = APIRouter()
 log = logging.getLogger("ask_sid")
@@ -29,6 +29,13 @@ def _sse(data: object, event: str | None = None) -> str:
 
 
 def _events(question: str) -> Iterator[str]:
+    canned = smalltalk.reply_for(question)
+    if canned is not None:
+        # Greeting / "what can you do?": same event shape as a RAG answer, no sources.
+        yield _sse(canned)
+        yield _sse([], event="sources")
+        yield _sse("[DONE]", event="done")
+        return
     stage = "retrieve"
     try:
         hits = service.find_context(question)
