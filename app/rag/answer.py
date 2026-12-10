@@ -7,9 +7,20 @@ from openai.types.chat import ChatCompletionMessageParam
 from app.config import Settings
 from app.rag.retrieve import Hit
 
-PROMPT_VERSION = "answer_v1"
+PROMPT_VERSION = "answer_v2"
 _PROMPT_DIR = Path(__file__).resolve().parent.parent / "prompts"
-NO_ANSWER = "I don't know based on Sid's documents."
+NO_ANSWER = "I don't know based on Siddharth's documents."
+
+# gpt-oss models cite with full-width brackets (U+3010/U+3011) and put narrow no-break
+# spaces or non-breaking hyphens inside names ("Power BI", "Hi-Tech"). Map them per
+# character so the fix holds even when a bracket arrives in its own streamed token.
+_NORMALIZE = str.maketrans(
+    {"\u3010": "[", "\u3011": "]", "\u202f": " ", "\u00a0": " ", "\u2011": "-"}
+)
+
+
+def normalize(text: str) -> str:
+    return text.translate(_NORMALIZE)
 
 
 def build_messages(
@@ -40,4 +51,4 @@ def stream_answer(
     )
     for event in stream:
         if event.choices and event.choices[0].delta.content:
-            yield event.choices[0].delta.content
+            yield normalize(event.choices[0].delta.content)

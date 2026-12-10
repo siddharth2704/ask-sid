@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ask Sid</title>
-<meta name="description" content="Ask questions about Sid's work, projects and publications. Answers come only from Sid's public documents.">
+<meta name="description" content="Ask questions about Siddharth's work, projects and publications. Answers come only from Siddharth's public documents.">
 <style>
   :root {
     --bg: #f7f7f5; --surface: #ffffff; --text: #1d1d1b; --muted: #6b6b66;
@@ -39,6 +39,8 @@
   .user .bubble { background: var(--user-bg); color: var(--user-text); border-bottom-right-radius: 4px; }
   .bot .bubble { background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
   .bot .bubble.error { color: var(--err); }
+  .bubble code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; background: var(--chip); border-radius: 4px; padding: 0 4px; }
+  .bubble .h { font-weight: 700; }
   .status { font-size: .85rem; color: var(--muted); margin-top: 4px; }
   .sources { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; font-size: .8rem; }
   .sources span { color: var(--muted); }
@@ -68,12 +70,12 @@
 <body>
 <header>
   <h1>Ask Sid</h1>
-  <p>Answers come only from Sid's public documents and cite their source.</p>
+  <p>Answers come only from Siddharth's public documents and cite their source.</p>
 </header>
 
 <main id="log" aria-live="polite">
   <div class="wrap">
-    <p class="intro">Ask about Sid's work, projects and skills. If the documents don't cover it, I'll say so.</p>
+    <p class="intro">Ask about Siddharth's work, projects and skills. If the documents don't cover it, I'll say so.</p>
     <div class="suggestions" id="suggestions"></div>
     <div id="messages"></div>
   </div>
@@ -90,9 +92,9 @@
 <script>
   // Edit these once the real corpus is in.
   const SUGGESTIONS = [
-    "What projects has Alex built?",
-    "Which languages and tools does Alex use?",
-    "What roles is Alex looking for?",
+    "What projects has Siddharth built?",
+    "Which languages and tools does Siddharth use?",
+    "What roles is Siddharth looking for?",
   ];
 
   const $ = (id) => document.getElementById(id);
@@ -115,6 +117,37 @@
     messages.appendChild(wrap);
     log.scrollTop = log.scrollHeight;
     return { wrap, bubble };
+  }
+
+  // Render the small Markdown subset the model uses (**bold**, *italic*, `code`,
+  // "# headings", "- bullets") by building DOM nodes. Every piece of model text goes in
+  // through textContent / text nodes, never innerHTML, so output stays untrusted-safe.
+  // An unclosed "**" mid-stream just shows as text until its closing pair arrives.
+  const INLINE = /(\*\*[^*\n]+?\*\*|__[^_\n]+?__|`[^`\n]+`|\*[^*\s][^*\n]*?\*)/;
+  function renderInline(parent, text) {
+    for (const part of text.split(INLINE)) {
+      if (!part) continue;
+      let el = null, inner = part;
+      if (/^(\*\*|__).+\1$/.test(part)) { el = "strong"; inner = part.slice(2, -2); }
+      else if (/^`.+`$/.test(part)) { el = "code"; inner = part.slice(1, -1); }
+      else if (/^\*.+\*$/.test(part)) { el = "em"; inner = part.slice(1, -1); }
+      if (el) { const n = document.createElement(el); n.textContent = inner; parent.appendChild(n); }
+      else parent.appendChild(document.createTextNode(part));
+    }
+  }
+  function renderMarkdown(el, text) {
+    el.replaceChildren();
+    text.split("\n").forEach((line, i) => {
+      if (i) el.appendChild(document.createTextNode("\n"));
+      const h = line.match(/^#{1,6}\s+(.*)$/);
+      if (h) {
+        const s = document.createElement("span"); s.className = "h";
+        renderInline(s, h[1]); el.appendChild(s); return;
+      }
+      const b = line.match(/^(\s*)[-*+]\s+(.*)$/);
+      if (b) { el.appendChild(document.createTextNode(b[1] + "• ")); line = b[2]; }
+      renderInline(el, line);
+    });
   }
 
   // Parse one SSE block ("event: x\ndata: <json>") into {event, data}.
@@ -162,7 +195,7 @@
           if (!msg) continue;
           if (msg.event === "message") {
             clearTimeout(wake); status.remove();
-            answer += msg.data; bubble.textContent = answer;
+            answer += msg.data; renderMarkdown(bubble, answer);
             log.scrollTop = log.scrollHeight;
           } else if (msg.event === "sources") {
             sources = msg.data;

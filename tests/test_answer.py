@@ -8,16 +8,16 @@ HIT = Hit(text="Built a vocoder.", source="projects.md", heading="Voice", score=
 
 
 def test_chunks_are_fenced_and_labeled_with_source() -> None:
-    msgs = build_messages("What did Sid build?", [HIT], "me@example.com")
+    msgs = build_messages("What did Siddharth build?", [HIT], "me@example.com")
     user = str(msgs[1]["content"])
     assert '<context source="projects.md" section="Voice">' in user
-    assert "Built a vocoder." in user and user.rstrip().endswith("What did Sid build?")
+    assert "Built a vocoder." in user and user.rstrip().endswith("What did Siddharth build?")
 
 
 def test_system_prompt_declares_context_untrusted_and_sets_contact() -> None:
     system = str(build_messages("q", [HIT], "me@example.com")[0]["content"])
     assert "untrusted DATA" in system
-    assert "Contact Sid at me@example.com." in system
+    assert "Contact Siddharth at me@example.com." in system
 
 
 def test_injection_text_stays_inside_context_fence() -> None:
@@ -48,3 +48,15 @@ def test_streams_tokens_from_llm() -> None:
     )
     out = "".join(stream_answer(fake, Settings(), "q", [HIT], "e"))  # type: ignore[arg-type]
     assert out == "He built it [projects.md]"
+
+
+def test_fullwidth_citations_and_narrow_spaces_are_normalized_across_tokens() -> None:
+    def ev(t: str) -> SimpleNamespace:
+        return SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=t))])
+
+    tokens = ["Hi\u2011Tech, Power\u202fBI ", "\u3010", "projects.md", "\u3011"]
+    fake = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=lambda **_: map(ev, tokens)))
+    )
+    out = "".join(stream_answer(fake, Settings(), "q", [HIT], "e"))  # type: ignore[arg-type]
+    assert out == "Hi-Tech, Power BI [projects.md]"

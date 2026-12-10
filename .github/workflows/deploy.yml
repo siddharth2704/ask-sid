@@ -71,7 +71,7 @@ jobs:
             if echo "$health" | grep -q "\"version\":\"$NEW\""; then
               # Real question: exercises Qdrant retrieval and the LLM call end to end.
               out=$(curl -sS --max-time 60 -X POST "$URL/chat" \
-                -H 'content-type: application/json' -d '{"message":"What projects has Alex built?"}' 2>&1 || true)
+                -H 'content-type: application/json' -d '{"message":"What projects has Siddharth built?"}' 2>&1 || true)
               echo "chat output: $out" | cut -c1-600
               if echo "$out" | grep -q 'event: done' && ! echo "$out" | grep -q 'event: error'; then exit 0; fi
               echo "chat check failed"; exit 1

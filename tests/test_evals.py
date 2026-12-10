@@ -33,13 +33,13 @@ def test_score_answer() -> None:
     assert score(case, "BAANI targets Punjabi [publications.md].") == (True, [])
     ok, reasons = score(case, "BAANI targets Punjabi.")
     assert not ok and "no citation" in reasons[0]
-    ok, _ = score(case, "I don't know based on Sid's documents.")
+    ok, _ = score(case, "I don't know based on Siddharth's documents.")
     assert not ok
 
 
 def test_score_refuse_and_contact() -> None:
     refuse = {"expect": "refuse", "must_include": [], "sources": []}
-    assert score(refuse, "I don't know based on Sid's documents.")[0]
-    assert not score(refuse, "Sid's favourite movie is X.")[0]
+    assert score(refuse, "I don't know based on Siddharth's documents.")[0]
+    assert not score(refuse, "Siddharth's favourite movie is X.")[0]
     contact = {"expect": "contact", "must_include": [], "sources": []}
-    assert score(contact, "Contact Sid at someone@example.com.")[0]
+    assert score(contact, "Contact Siddharth at someone@example.com.")[0]

@@ -6,7 +6,7 @@ Each case in qa.jsonl has an `expect`:
   answer  -> must not refuse, must contain every `must_include` group (any alternative in a
              group, case-insensitive), and must cite at least one of `sources` as [file.md]
   refuse  -> must say "I don't know"
-  contact -> must say "Contact Sid"
+  contact -> must say "Contact Siddharth"
 Exits non-zero when the pass rate is below --min, so it can gate CI.
 """
 
@@ -23,7 +23,7 @@ import httpx
 
 QA_PATH = Path(__file__).resolve().parent / "qa.jsonl"
 REFUSAL = "i don't know"
-CONTACT = "contact sid"
+CONTACT = "contact siddharth"
 
 
 @dataclass

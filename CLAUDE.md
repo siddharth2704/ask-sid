@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Phase 0 is done and Phase 1 is half done: `/chat` runs the real RAG path (hybrid retrieval over Qdrant Cloud, answer generation via Groq, SSE with a final `sources` event). Phase 1 now has the 50-question eval (`evals/qa.jsonl`, 38 answer / 8 refuse / 4 contact; run with `uv run python -m evals.run_evals --url <server>`). The real corpus is written but lives outside git (gitignored `corpus/`) and is not yet ingested into the `public` collection. Still missing: a baseline eval run, a relevance-score threshold, and citing only sources the answer actually used (currently `sources` lists every retrieved chunk, even on refusals). The full plan is in `Personal Ask Sid Chatbot Project Plan.docx` (gitignored, local only). Python is managed with `uv` (the Windows `python` is only the Store stub); Docker is not installed locally, so image builds are verified in CI.
+Phase 0 is done and Phase 1 is half done: `/chat` runs the real RAG path (hybrid retrieval over Qdrant Cloud, answer generation via Groq, SSE with a final `sources` event). Phase 1 now has the 50-question eval (`evals/qa.jsonl`, 38 answer / 8 refuse / 4 contact; run with `uv run python -m evals.run_evals --url <server>`). The real corpus lives outside git (gitignored `corpus/`, 6 files) and is ingested into the `public` collection (24 chunks). Baseline eval passes 50/50 locally with prompt `answer_v2` and `--delay 8` (Groq free tier 429s at the default 1 s); history and reasoning in `docs/phase1-rag-eval.md`. Render's `QDRANT_COLLECTION` must still be switched from `sample2` to `public`. Still missing: a relevance-score threshold, and citing only sources the answer actually used (currently `sources` lists every retrieved chunk, even on refusals). The corpus refers to the owner as "Siddharth" (product name stays "Ask Sid"); point ids are `file:chunk_index`, so after removing content from a file, delete and rebuild the collection or stale chunks remain. The full plan is in `Personal Ask Sid Chatbot Project Plan.docx` (gitignored, local only). Python is managed with `uv` (the Windows `python` is only the Store stub; use Python 3.13, since onnxruntime has no cp315 wheels, and onnxruntime segfaults silently on Windows with a VC++ runtime older than ~14.40); Docker is not installed locally, so image builds are verified in CI.
 
 ## Commands
 
@@ -61,7 +61,7 @@ Fallback order (target): Groq → Gemini; the llama.cpp-on-VM tier has no host o
 
 - Everything indexed is treated as public; the upload policy is the real security boundary, not guardrails.
 - **Public tier** (resume, publications, project write-ups, skills): indexed in the public collection; retrieval must filter to that collection only.
-- **Contact-only** (phone, address, salary, notice period): not indexed; bot replies "Contact Sid at <email>".
+- **Contact-only** (phone, address, salary, notice period): not indexed; bot replies "Contact Siddharth at <email>".
 - **Never** (ID numbers, financial, health, family, employer-confidential data such as internal Belvilla workbooks/metrics/homeowner data): never enter any part of the pipeline.
 - The raw corpus lives in a separate private store and **never in git**. Secrets live only in GitHub Secrets and the Render environment variables (local dev: gitignored `.env`, see `.env.example`), never in images.
 - Retrieved chunks are wrapped in delimiters and labeled as data in the prompt (prompt-injection defense).
