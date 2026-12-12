@@ -108,3 +108,20 @@ def test_greeting_is_answered_without_retrieval_or_llm(monkeypatch: pytest.Monke
     assert events[0][0] == "message" and str(events[0][1]).startswith("Hi! I'm Ask Sid")
     assert "Publications" in str(events[0][1])
     assert events[1:] == [("sources", []), ("done", "[DONE]")]
+
+
+def test_refusal_cites_no_sources_even_when_chunks_were_retrieved(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(service, "find_context", lambda q: [HIT])
+    monkeypatch.setattr(service, "generate", lambda q, h: iter(["I don't know based on it."]))
+    events = _events(client.post("/chat", json={"message": "capital of France?"}).text)
+    assert ("sources", []) in events
+
+
+def test_only_cited_sources_are_returned(monkeypatch: pytest.MonkeyPatch) -> None:
+    other = Hit("Knows SQL.", "skills.md", "Tools", 0.9)
+    monkeypatch.setattr(service, "find_context", lambda q: [other, HIT, HIT])
+    monkeypatch.setattr(service, "generate", lambda q, h: iter(["Vocoder [projects.md]"]))
+    events = _events(client.post("/chat", json={"message": "voice?"}).text)
+    assert ("sources", [{"source": "projects.md", "section": "Voice"}]) in events

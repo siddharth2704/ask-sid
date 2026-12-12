@@ -8,6 +8,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.rag import service, smalltalk
+from app.rag.answer import cited_sources
 
 router = APIRouter()
 log = logging.getLogger("ask_sid")
@@ -40,10 +41,11 @@ def _events(question: str) -> Iterator[str]:
     try:
         hits = service.find_context(question)
         stage = "generate"
+        parts: list[str] = []
         for token in service.generate(question, hits):
+            parts.append(token)
             yield _sse(token)
-        sources = [{"source": h.source, "section": h.heading} for h in hits]
-        yield _sse(sources, event="sources")
+        yield _sse(cited_sources("".join(parts), hits), event="sources")
         yield _sse("[DONE]", event="done")
     except Exception as exc:
         # Full details go to the server log only. The client gets a generic message plus the

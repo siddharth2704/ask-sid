@@ -22,12 +22,18 @@ def retrieve(client: QdrantClient, s: Settings, query: str, k: int = 5) -> list[
     )
     # Hybrid search: dense finds meaning, BM25 finds exact terms (names, acronyms);
     # Reciprocal Rank Fusion merges the two ranked lists.
+    dense = embed_query_dense(query)
+    # Relevance gate. RRF scores are rank-based (not comparable across queries), so judge
+    # relevance by the best raw cosine similarity of the dense search instead.
+    best = client.query_points(
+        s.collection, query=dense, using="dense", limit=1, query_filter=only_public
+    ).points
+    if not best or best[0].score < s.min_relevance:
+        return []
     res = client.query_points(
         s.collection,
         prefetch=[
-            models.Prefetch(
-                query=embed_query_dense(query), using="dense", limit=20, filter=only_public
-            ),
+            models.Prefetch(query=dense, using="dense", limit=20, filter=only_public),
             models.Prefetch(
                 query=embed_sparse([query])[0], using="bm25", limit=20, filter=only_public
             ),
