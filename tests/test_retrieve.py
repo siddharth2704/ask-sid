@@ -15,7 +15,9 @@ def _use_fake_embeddings(fake_embeddings: None) -> None:
 
 
 def _setup(tmp_path: Path) -> tuple[Settings, QdrantClient]:
-    s = Settings(qdrant_url=None, qdrant_path=str(tmp_path / "q"), collection="test")
+    s = Settings(
+        qdrant_url=None, qdrant_path=str(tmp_path / "q"), collection="test", min_relevance=0.0
+    )
     client = get_client(s)
     ensure_collection(client, s.collection)
     docs = {
@@ -54,3 +56,12 @@ def test_only_public_tier_is_returned(tmp_path: Path) -> None:
     hits = retrieve(client, s, "Python SQL Docker", k=5)
     assert all(h.source != "skills.md" for h in hits)
     assert PUBLIC_TIER == "public"
+
+
+def test_off_topic_question_returns_no_hits(tmp_path: Path) -> None:
+    s, client = _setup(tmp_path)
+    strict = Settings(
+        qdrant_url=None, qdrant_path=s.qdrant_path, collection="test", min_relevance=0.3
+    )
+    assert retrieve(client, strict, "quantum chromodynamics lattice gauge", k=5) == []
+    assert retrieve(client, strict, "vocoder voice cloning neural", k=5) != []

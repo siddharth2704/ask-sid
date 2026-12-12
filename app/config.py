@@ -21,6 +21,10 @@ class Settings:
     llm_base_url: str = os.environ.get("LLM_BASE_URL", "https://api.groq.com/openai/v1")
     llm_api_key: str = os.environ.get("LLM_API_KEY", "")
     llm_model: str = os.environ.get("LLM_MODEL", "openai/gpt-oss-120b")
+    # Minimum dense cosine similarity of the best chunk; below it the question is treated as
+    # off-topic and answered with a refusal without calling the LLM. Calibrated on the real
+    # corpus: answerable questions score >= 0.59, clearly off-topic ones ~0.44.
+    min_relevance: float = float(os.environ.get("MIN_RELEVANCE", "0.55"))
     contact_email: str = os.environ.get("CONTACT_EMAIL", "the owner via their GitHub profile")
 
 

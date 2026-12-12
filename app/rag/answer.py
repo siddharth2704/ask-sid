@@ -23,6 +23,18 @@ def normalize(text: str) -> str:
     return text.translate(_NORMALIZE)
 
 
+def cited_sources(answer: str, hits: list[Hit]) -> list[dict[str, str]]:
+    """Sources the answer actually cites as [file.md], de-duplicated, in retrieval order.
+
+    A refusal cites nothing, so it gets no sources.
+    """
+    seen: dict[str, dict[str, str]] = {}
+    for h in hits:
+        if f"[{h.source}" in answer and h.source not in seen:
+            seen[h.source] = {"source": h.source, "section": h.heading}
+    return list(seen.values())
+
+
 def build_messages(
     question: str, hits: list[Hit], contact_email: str
 ) -> list[ChatCompletionMessageParam]:
